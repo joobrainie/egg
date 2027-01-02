@@ -7,7 +7,30 @@ import { describe, expect, test } from 'vitest';
 import { startStateAt } from '@/buildTable/cell';
 import { maxedBaseState, maxedContext } from '@/buildTable/maxedAccount';
 import { hourStart } from '@/buildTable/prefixReuse';
+import type { SimulationContext } from './types';
 import { digest, fastest, nextState, runStep } from './simHarness';
+
+/**
+ * Every colleggtible maxed, as of when these snapshots were taken (before Burrito). Written out
+ * because customeggs.json updates by itself: a new egg would change every digest here with no
+ * change to the simulator.
+ */
+const COLLEGGTIBLES: SimulationContext['colleggtibleModifiers'] = {
+  earnings: 1.05,
+  awayEarnings: 6,
+  ihr: 1.05,
+  elr: 1.1025,
+  shippingCap: 1.1025,
+  habCap: 1.05,
+  vehicleCost: 0.9,
+  habCost: 0.6000000000000001,
+  researchCost: 0.9025,
+};
+
+const goldenContext = (defer = false): SimulationContext => ({
+  ...maxedContext(undefined, defer),
+  colleggtibleModifiers: COLLEGGTIBLES,
+});
 
 /** Start hours in the reference week (Monday 00:00 PT = 0): quiet, just before the sale, in the
  *  sale, in the boost, midweek afternoon. */
@@ -22,7 +45,7 @@ describe('golden: one ascension, every variant', () => {
     ['200→260 Wed 14:00 defer', 200, 260, HOURS.wed14, true],
   ];
   test.each(cases)('%s', (_name, te, target, hour, defer) => {
-    const variants = runStep(startStateAt(maxedBaseState(), te), maxedContext(undefined, defer), hourStart(hour), te, target);
+    const variants = runStep(startStateAt(maxedBaseState(), te), goldenContext(defer), hourStart(hour), te, target);
     const out = variants.map(v => ({
       key: v.key,
       actions: v.actions.length,
@@ -37,8 +60,8 @@ describe('golden: one ascension, every variant', () => {
 describe('golden: a two-ascension chain', () => {
   test('180→220→260 from Tue 09:00', () => {
     const base = maxedBaseState();
-    const a1 = fastest(runStep(startStateAt(base, 180), maxedContext(), hourStart(24 + 9), 180, 220));
-    const a2 = fastest(runStep(nextState(a1.summary, base), maxedContext(), a1.summary.endTime, a1.summary.endTE, 260));
+    const a1 = fastest(runStep(startStateAt(base, 180), goldenContext(), hourStart(24 + 9), 180, 220));
+    const a2 = fastest(runStep(nextState(a1.summary, base), goldenContext(), a1.summary.endTime, a1.summary.endTE, 260));
     expect([a1, a2].map(a => ({ key: a.key, endTime: a.summary.endTime, endTE: a.summary.endTE, digest: digest(a.actions) }))).toMatchSnapshot();
   }, 120_000);
 });

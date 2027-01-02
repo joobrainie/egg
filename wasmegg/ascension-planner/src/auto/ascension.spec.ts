@@ -179,3 +179,29 @@ describe('runAscension: H1 takes over the build-phase wait when K3 has nothing t
     expect(summary.endTime).toBeGreaterThanOrEqual(variant.buildPhaseEnd);
   }, 60000);
 });
+
+describe('runAscension: per-egg TE gained', () => {
+  test('counts TE the build phase delivers, not just the TE waits', () => {
+    const te = { curiosity: 39, integrity: 40, humility: 39, resilience: 39, kindness: 40 };
+    const delivered = Object.fromEntries(Object.entries(te).map(([e, n]) => [e, TE_BREAKPOINTS[n - 1]]));
+    // Almost at the next TE, so the build's own Curiosity deliveries pass it.
+    delivered.curiosity = TE_BREAKPOINTS[39] * (1 - 1e-9);
+    const state = deriveNextStartState(
+      { finalTE: te, endSoulEggs: 1e30, endShiftCount: 0, eggsDelivered: delivered } as unknown as AscensionSummary,
+      maxedBaseState()
+    );
+    const start = 1_793_368_800; // 2026-10-30 08:00 America/Denver
+    const context = contextAt(maxedContext(), start);
+    const preC3 = runUntilShift(state, context, 'C3');
+    const variant = variantsFrom(preC3, context, 197)[0];
+    const { actions, summary } = runAscensionFromC3Variant(state, preC3, variant, context, start, 'a', 401);
+
+    const waited = actions.reduce(
+      (n, a) => n + (a.type === 'wait_for_te' && a.payload.egg === 'curiosity' ? a.payload.teGained : 0),
+      0
+    );
+    expect(summary.teEarned.curiosity).toBeGreaterThan(waited);
+    expect(summary.teEarned.curiosity).toBe(summary.finalTE.curiosity - 39);
+    expect(Object.values(summary.teEarned).reduce((a, b) => a + b, 0)).toBe(summary.teGained);
+  }, 60000);
+});

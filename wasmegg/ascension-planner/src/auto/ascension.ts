@@ -40,6 +40,21 @@ function logShiftTimings(label: string, timings: { name: string; ms: number }[])
   );
 }
 
+/**
+ * TE gained on each egg over the ascension. Measured from `finalTE` (thresholds passed), not the
+ * state's running `teEarned`, which only the TE waits update and so misses TE the build delivers.
+ */
+function teGainedPerEgg(finalTE: Record<VirtueEgg, number>, startTE: Record<VirtueEgg, number>): Record<VirtueEgg, number> {
+  const gained = (egg: VirtueEgg) => finalTE[egg] - (startTE[egg] || 0);
+  return {
+    curiosity: gained('curiosity'),
+    integrity: gained('integrity'),
+    resilience: gained('resilience'),
+    humility: gained('humility'),
+    kindness: gained('kindness'),
+  };
+}
+
 function computeLastTEDuration(finalTE: Record<VirtueEgg, number>, peakELR: number): number {
   const maxTE = Math.max(...Object.values(finalTE));
   if (maxTE <= 0 || peakELR <= 0) return 0;
@@ -789,13 +804,7 @@ export function runAscension(
     endShiftCount: seResult.endingShiftCount,
     totalShiftCost: seResult.totalCost,
     eggsDelivered: { ...currentState.eggsDelivered },
-    teEarned: {
-      curiosity: (currentState.teEarned['curiosity'] || 0) - (startState.teEarned['curiosity'] || 0),
-      integrity: (currentState.teEarned['integrity'] || 0) - (startState.teEarned['integrity'] || 0),
-      resilience: (currentState.teEarned['resilience'] || 0) - (startState.teEarned['resilience'] || 0),
-      humility: (currentState.teEarned['humility'] || 0) - (startState.teEarned['humility'] || 0),
-      kindness: (currentState.teEarned['kindness'] || 0) - (startState.teEarned['kindness'] || 0),
-    },
+    teEarned: teGainedPerEgg(finalTE, startState.teEarned),
     finalTE,
     strategyLabel: saleCount === 0 ? 'Buy-now build' : `${saleCount}-sale build`,
     isMaxELRAscension: false,
@@ -1039,13 +1048,7 @@ export function runContinueCurrent(
     endShiftCount: seResult.endingShiftCount,
     totalShiftCost: seResult.totalCost,
     eggsDelivered: { ...currentState.eggsDelivered },
-    teEarned: {
-      curiosity: (currentState.teEarned['curiosity'] || 0) - (startState.teEarned['curiosity'] || 0),
-      integrity: (currentState.teEarned['integrity'] || 0) - (startState.teEarned['integrity'] || 0),
-      resilience: (currentState.teEarned['resilience'] || 0) - (startState.teEarned['resilience'] || 0),
-      humility: (currentState.teEarned['humility'] || 0) - (startState.teEarned['humility'] || 0),
-      kindness: (currentState.teEarned['kindness'] || 0) - (startState.teEarned['kindness'] || 0),
-    },
+    teEarned: teGainedPerEgg(finalTE, startState.teEarned),
     finalTE,
     strategyLabel: 'Continue current',
     isMaxELRAscension: false,

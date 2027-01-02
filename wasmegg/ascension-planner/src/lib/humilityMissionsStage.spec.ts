@@ -366,13 +366,18 @@ describe('swapping to the earnings set for the launch', () => {
 
   it('previews a shorter launch on the earnings set', () => {
     const context = getSimulationContext();
-    const actions = simulate(elrPlan(), context, elrBase());
-    const preview = previewLaunchDurations(actions, visit('ATREGGIES', 1), context)!;
+    const launch = visit('ATREGGIES', 1);
+    // Fuel already in the tank, so staging adds no stops and launches at the moment the preview
+    // prices. After a stop it would launch on another day, where 2x earnings can fall differently.
+    const base = elrBase();
+    Object.assign(base.fuelTankAmounts, fuelForLaunches(resolveLaunches(launch)), { humility: 0 });
+    const actions = simulate(elrPlan(), context, base);
+    const preview = previewLaunchDurations(actions, launch, context)!;
     expect(preview.withEarningsSet).toBeLessThan(preview.seconds);
     // The preview is what staging actually produces.
     const launchSeconds = (staged: Action[]) => staged.find(a => a.type === 'launch_missions')!.totalTimeSeconds;
-    expect(launchSeconds(stage(actions, visit('ATREGGIES', 1), elrBase())) / preview.seconds).toBeCloseTo(1, 6);
-    const swapped = stageHumilityVisit(actions, visit('ATREGGIES', 1), elrBase(), context, { equipEarningsSet: true });
+    expect(launchSeconds(stage(actions, launch, base)) / preview.seconds).toBeCloseTo(1, 6);
+    const swapped = stageHumilityVisit(actions, launch, base, context, { equipEarningsSet: true });
     expect(launchSeconds(swapped.actions) / preview.withEarningsSet!).toBeCloseTo(1, 6);
   });
 
